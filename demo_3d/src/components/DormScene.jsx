@@ -6,22 +6,21 @@ import { WifiCoverage } from './WifiCoverage.jsx';
 
 export const ROUTER_POS = [2.25, 1.55, -2.15];
 
-// All 9 points placed strictly in open floor/desk areas (zero overlap with beds/wardrobes)
 export const POINTS_3D = {
   R1: {
-    A: [3.65, 0.03, -3.15], // near doorway
-    B: [2.85, 0.03, -4.35], // beside desk
-    C: [4.15, 0.03, -5.65], // far open area clear of bed
+    A: [3.65, 0.03, -3.15],
+    B: [2.85, 0.03, -4.35],
+    C: [4.15, 0.03, -5.65],
   },
   R2: {
-    A: [0.55, 0.03, -2.15], // near doorway
-    B: [-0.65, 0.03, -4.35], // room center
-    C: [-0.75, 0.03, -6.55], // top aisle between top beds
+    A: [0.55, 0.03, -2.15],
+    B: [-0.65, 0.03, -4.35],
+    C: [-0.75, 0.03, -6.55],
   },
   R3: {
-    A: [0.45, 0.03, 3.35], // near doorway
-    B: [-0.55, 0.03, 6.0], // center open aisle right of beds
-    C: [-0.35, 0.03, 8.65], // bottom open zone clear of beds & desk
+    A: [0.45, 0.03, 3.35],
+    B: [-0.55, 0.03, 6.0],
+    C: [-0.35, 0.03, 8.65],
   },
 };
 
@@ -32,6 +31,43 @@ export const CAMERA_PRESETS = {
   R3: { pos: [4.5, 7.8, 11.2], target: [-1.35, 0.4, 6.0] },
   entrance: { pos: [11.0, 5.2, 2.2], target: [5.5, 0.5, -1.5] },
 };
+
+function getTimeLighting(hour) {
+  if (hour >= 7 && hour < 17) {
+    return {
+      bg: '#c8d2de',
+      hemiSky: '#ffffff',
+      hemiGround: '#7a756c',
+      hemiInt: 0.95,
+      dirColor: '#fff8ec',
+      dirInt: 1.35,
+      lampInt: 0.0,
+      windowColor: '#e6f2ff',
+    };
+  }
+  if ((hour >= 17 && hour < 20) || (hour >= 5 && hour < 7)) {
+    return {
+      bg: '#2b2836',
+      hemiSky: '#ffb88c',
+      hemiGround: '#322f3a',
+      hemiInt: 0.65,
+      dirColor: '#ffbe8a',
+      dirInt: 0.85,
+      lampInt: 0.55,
+      windowColor: '#fbbf80',
+    };
+  }
+  return {
+    bg: '#0c0e14',
+    hemiSky: '#3b4a6b',
+    hemiGround: '#141720',
+    hemiInt: 0.38,
+    dirColor: '#8ba4d6',
+    dirInt: 0.42,
+    lampInt: 1.35,
+    windowColor: '#1e293b',
+  };
+}
 
 function createWoodTexture() {
   const c = document.createElement('canvas');
@@ -100,11 +136,15 @@ function useSharedMaterials() {
       blanketSlate: new THREE.MeshStandardMaterial({ color: '#4f5d6b', roughness: 0.9 }),
       blanketSage: new THREE.MeshStandardMaterial({ color: '#586f64', roughness: 0.9 }),
       blanketTerracotta: new THREE.MeshStandardMaterial({ color: '#8f584c', roughness: 0.9 }),
+      rugNeutral: new THREE.MeshStandardMaterial({ color: '#706c64', roughness: 0.95 }),
       doorLeaf: new THREE.MeshStandardMaterial({ color: '#e6e2da', roughness: 0.55 }),
       doorFrame: new THREE.MeshStandardMaterial({ color: '#3a3f47', roughness: 0.55 }),
       ceramic: new THREE.MeshStandardMaterial({ color: '#f4f6f8', roughness: 0.2 }),
+      mirror: new THREE.MeshStandardMaterial({ color: '#dce6ef', roughness: 0.1, metalness: 0.85 }),
       glass: new THREE.MeshPhysicalMaterial({ color: '#b8d8e8', transparent: true, opacity: 0.32, roughness: 0.1 }),
       chairFabric: new THREE.MeshStandardMaterial({ color: '#363b45', roughness: 0.85 }),
+      screenGlow: new THREE.MeshStandardMaterial({ color: '#93c5fd', emissive: '#3b82f6', emissiveIntensity: 0.45 }),
+      lampShade: new THREE.MeshStandardMaterial({ color: '#f5e6c8', emissive: '#f59e0b', emissiveIntensity: 0.25 }),
     };
   }, []);
 }
@@ -149,6 +189,19 @@ function Wall({ x1, z1, x2, z2, mats, h = 2.15, t = 0.14 }) {
   );
 }
 
+function WindowUnit({ x, z, rotY = 0, w = 1.6, mats, windowMat }) {
+  return (
+    <group position={[x, 1.32, z]} rotation={[0, rotY, 0]}>
+      <mesh material={mats.doorFrame}>
+        <boxGeometry args={[w, 0.95, 0.17]} />
+      </mesh>
+      <mesh material={windowMat}>
+        <boxGeometry args={[w - 0.12, 0.82, 0.18]} />
+      </mesh>
+    </group>
+  );
+}
+
 function Door({ x1, z1, x2, z2, mats, h = 1.95 }) {
   const dx = x2 - x1;
   const dz = z2 - z1;
@@ -156,14 +209,12 @@ function Door({ x1, z1, x2, z2, mats, h = 1.95 }) {
   const rotY = -Math.atan2(dz, dx);
   return (
     <group>
-      {/* Jamb pillars */}
       <mesh position={[x1, h / 2, z1]} material={mats.doorFrame}>
         <boxGeometry args={[0.16, h, 0.16]} />
       </mesh>
       <mesh position={[x2, h / 2, z2]} material={mats.doorFrame}>
         <boxGeometry args={[0.16, h, 0.16]} />
       </mesh>
-      {/* Slightly open door leaf */}
       <group position={[x1, 0, z1]} rotation={[0, rotY + 0.42, 0]}>
         <mesh position={[len * 0.48, h / 2, 0]} castShadow material={mats.doorLeaf}>
           <boxGeometry args={[len * 0.9, h, 0.045]} />
@@ -195,7 +246,6 @@ function Wardrobe({ x, z, w, d, mats, h = 1.8 }) {
   );
 }
 
-// 6-cell entrance locker wardrobe (2 rows x 3 columns = 6 compartments)
 function SixCellWardrobe({ x, z, mats }) {
   const totalW = 2.1;
   const totalH = 1.85;
@@ -207,9 +257,7 @@ function SixCellWardrobe({ x, z, mats }) {
 
   return (
     <group position={[x, 0, z]}>
-      {/* Main wooden frame */}
       <RoundedBox args={[totalW, totalH, depth]} radius={0.02} smoothness={2} position={[0, totalH / 2, 0]} castShadow receiveShadow material={mats.woodDark} />
-      {/* 6 individual cell doors */}
       {Array.from({ length: rows }).map((_, r) =>
         Array.from({ length: cols }).map((__, c) => {
           const cx = -totalW / 2 + 0.06 + cellW * (c + 0.5);
@@ -228,7 +276,7 @@ function SixCellWardrobe({ x, z, mats }) {
   );
 }
 
-function Desk({ x, z, w, d, mats, h = 0.75 }) {
+function Desk({ x, z, w, d, mats, h = 0.75, hasLamp = false }) {
   const horizontal = w >= d;
   const deskW = horizontal ? w : d;
   const deskD = horizontal ? d : w;
@@ -251,10 +299,24 @@ function Desk({ x, z, w, d, mats, h = 0.75 }) {
       <mesh position={[0, h + 0.03, 0]} material={mats.metalDark}>
         <boxGeometry args={[0.34, 0.015, 0.23]} />
       </mesh>
-      <mesh position={[0, h + 0.13, -0.1]} rotation={[-0.22, 0, 0]} material={mats.metalDark}>
-        <boxGeometry args={[0.34, 0.21, 0.012]} />
+      <mesh position={[0, h + 0.13, -0.1]} rotation={[-0.22, 0, 0]} material={mats.screenGlow}>
+        <boxGeometry args={[0.32, 0.19, 0.012]} />
       </mesh>
-      {/* Tucked chair */}
+      {/* Minimalist desk lamp */}
+      {hasLamp && (
+        <group position={[deskW * 0.34, h + 0.025, -deskD * 0.24]}>
+          <mesh material={mats.metalDark}>
+            <cylinderGeometry args={[0.06, 0.07, 0.02, 12]} />
+          </mesh>
+          <mesh position={[0, 0.16, 0]} material={mats.metalDark}>
+            <cylinderGeometry args={[0.012, 0.012, 0.3, 8]} />
+          </mesh>
+          <mesh position={[0, 0.31, 0.03]} material={mats.lampShade}>
+            <coneGeometry args={[0.08, 0.1, 14]} />
+          </mesh>
+        </group>
+      )}
+      {/* Chair */}
       <group position={[0, 0, deskD / 2 + 0.22]}>
         <RoundedBox args={[0.42, 0.05, 0.4]} radius={0.02} smoothness={2} position={[0, 0.45, 0]} material={mats.chairFabric} castShadow />
         <RoundedBox args={[0.4, 0.36, 0.04]} radius={0.02} smoothness={2} position={[0, 0.68, 0.18]} material={mats.chairFabric} castShadow />
@@ -277,14 +339,10 @@ function Bed({ x, z, w, d, mats, blanketMat }) {
 
   return (
     <group position={[x, 0, z]} rotation={[0, rotY, 0]}>
-      {/* Wooden frame & headboard */}
       <RoundedBox args={[bedLen, 0.2, bedWid]} radius={0.02} smoothness={2} position={[0, 0.14, 0]} castShadow receiveShadow material={mats.woodDark} />
       <RoundedBox args={[0.06, 0.72, bedWid]} radius={0.02} smoothness={2} position={[-bedLen / 2 + 0.03, 0.38, 0]} castShadow material={mats.woodDark} />
-      {/* Mattress */}
       <RoundedBox args={[bedLen - 0.1, 0.15, bedWid - 0.06]} radius={0.03} smoothness={2} position={[0.03, 0.3, 0]} castShadow material={mats.sheetWhite} />
-      {/* Blanket */}
       <RoundedBox args={[bedLen * 0.62, 0.045, bedWid - 0.02]} radius={0.02} smoothness={2} position={[bedLen * 0.16, 0.38, 0]} material={blanketMat} />
-      {/* Pillow */}
       <RoundedBox args={[0.34, 0.09, bedWid * 0.66]} radius={0.03} smoothness={2} position={[-bedLen / 2 + 0.28, 0.41, 0]} material={mats.pillow} />
     </group>
   );
@@ -309,6 +367,118 @@ function RoomLabel({ text, position }) {
         {text}
       </div>
     </Html>
+  );
+}
+
+function SpeedCallout({ label, speed, signal, band, timeLabel }) {
+  const quality = speed >= 50 ? ['Отличный', '#34d399'] : speed >= 25 ? ['Средний', '#fbbf24'] : ['Слабый', '#f87171'];
+  return (
+    <Html position={[0, 0.92, 0]} center distanceFactor={12} style={{ pointerEvents: 'none' }}>
+      <div className="marker-callout">
+        <div className="marker-callout-top">
+          <span>{label}</span>
+          <span style={{ color: quality[1], fontWeight: 600 }}>● {quality[0]}</span>
+        </div>
+        <div className="marker-callout-speed">{speed.toFixed(1)} Мбит/с</div>
+        <div className="marker-callout-meta">
+          <span>{signal}% · {band}</span>
+          <span>{timeLabel}</span>
+        </div>
+      </div>
+    </Html>
+  );
+}
+
+function ActiveLocationPin({ position, label, speed, signal, band, timeLabel }) {
+  const ringRef = useRef();
+  useFrame(({ clock }) => {
+    if (ringRef.current) {
+      const s = 1 + Math.sin(clock.getElapsedTime() * 3.5) * 0.12;
+      ringRef.current.scale.set(s, s, 1);
+    }
+  });
+
+  return (
+    <group position={[position[0], 0.03, position[2]]}>
+      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 0]}>
+        <ringGeometry args={[0.2, 0.28, 32]} />
+        <meshBasicMaterial color="#38bdf8" side={THREE.DoubleSide} transparent opacity={0.95} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]}>
+        <circleGeometry args={[0.16, 24]} />
+        <meshBasicMaterial color="#38bdf8" transparent opacity={0.38} />
+      </mesh>
+      <mesh position={[0, 0.36, 0]}>
+        <cylinderGeometry args={[0.018, 0.018, 0.72, 10]} />
+        <meshBasicMaterial color="#38bdf8" />
+      </mesh>
+      <mesh position={[0, 0.74, 0]}>
+        <sphereGeometry args={[0.055, 16, 16]} />
+        <meshBasicMaterial color="#7dd3fc" />
+      </mesh>
+      <SpeedCallout label={label} speed={speed} signal={signal} band={band} timeLabel={timeLabel} />
+    </group>
+  );
+}
+
+function EnvironmentLighting({ hour }) {
+  const { scene } = useThree();
+  const hemiRef = useRef();
+  const dirRef = useRef();
+  const r1LampRef = useRef();
+  const r2LampRef = useRef();
+  const r3LampRef = useRef();
+
+  const target = useMemo(() => getTimeLighting(hour), [hour]);
+  const bgTarget = useMemo(() => new THREE.Color(), []);
+  const skyTarget = useMemo(() => new THREE.Color(), []);
+  const dirTarget = useMemo(() => new THREE.Color(), []);
+
+  useFrame((_, delta) => {
+    const k = Math.min(1, delta * 4.0);
+    bgTarget.set(target.bg);
+    if (scene.background) scene.background.lerp(bgTarget, k);
+
+    if (hemiRef.current) {
+      skyTarget.set(target.hemiSky);
+      hemiRef.current.color.lerp(skyTarget, k);
+      hemiRef.current.intensity = THREE.MathUtils.lerp(hemiRef.current.intensity, target.hemiInt, k);
+    }
+    if (dirRef.current) {
+      dirTarget.set(target.dirColor);
+      dirRef.current.color.lerp(dirTarget, k);
+      dirRef.current.intensity = THREE.MathUtils.lerp(dirRef.current.intensity, target.dirInt, k);
+    }
+    [r1LampRef, r2LampRef, r3LampRef].forEach((ref) => {
+      if (ref.current) {
+        ref.current.intensity = THREE.MathUtils.lerp(ref.current.intensity, target.lampInt, k);
+      }
+    });
+  });
+
+  return (
+    <>
+      <color attach="background" args={[target.bg]} />
+      <hemisphereLight ref={hemiRef} args={[target.hemiSky, target.hemiGround, target.hemiInt]} />
+      <directionalLight
+        ref={dirRef}
+        position={[12, 18, 10]}
+        intensity={target.dirInt}
+        color={target.dirColor}
+        castShadow
+        shadow-mapSize={[1024, 1024]}
+        shadow-bias={-0.0005}
+        shadow-camera-left={-13}
+        shadow-camera-right={13}
+        shadow-camera-top={13}
+        shadow-camera-bottom={-13}
+      />
+      <pointLight position={ROUTER_POS} intensity={1.3} distance={8} color="#38bdf8" />
+      {/* Warm night room lamps */}
+      <pointLight ref={r1LampRef} position={[2.2, 1.4, -4.3]} intensity={target.lampInt} distance={5.5} color="#fbbf24" />
+      <pointLight ref={r2LampRef} position={[-2.2, 1.4, -4.3]} intensity={target.lampInt} distance={6.5} color="#fbbf24" />
+      <pointLight ref={r3LampRef} position={[-1.4, 1.5, 5.8]} intensity={target.lampInt} distance={8.0} color="#fbbf24" />
+    </>
   );
 }
 
@@ -348,6 +518,11 @@ export function DormScene({
   room,
   point,
   band,
+  signal,
+  hour,
+  timeLabel,
+  prediction,
+  customSpot,
   showHeatmap,
   cameraPreset,
   onClearPreset,
@@ -355,27 +530,31 @@ export function DormScene({
   onFloorClick,
 }) {
   const mats = useSharedMaterials();
+  const lighting = useMemo(() => getTimeLighting(hour), [hour]);
+  const windowMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: lighting.windowColor,
+        emissive: lighting.windowColor,
+        emissiveIntensity: hour >= 7 && hour < 17 ? 0.35 : 0.15,
+        roughness: 0.15,
+      }),
+    [lighting.windowColor, hour]
+  );
+
+  const activePinPos = customSpot ? [customSpot.x, 0.03, customSpot.z] : POINTS_3D[room][point];
+  const activePinLabel = customSpot ? `${customSpot.room} · Точка` : `${room}-${point}`;
 
   return (
     <>
-      <color attach="background" args={['#141518']} />
-      <hemisphereLight args={['#eef2ff', '#272a30', 0.65]} />
-      <directionalLight
-        position={[12, 18, 10]}
-        intensity={1.15}
-        castShadow
-        shadow-mapSize={[1024, 1024]}
-        shadow-bias={-0.0005}
-        shadow-camera-left={-13}
-        shadow-camera-right={13}
-        shadow-camera-top={13}
-        shadow-camera-bottom={-13}
+      <EnvironmentLighting hour={hour} />
+
+      <gridHelper
+        args={[34, 34, hour >= 7 && hour < 17 ? '#aeb8c4' : '#24272d', hour >= 7 && hour < 17 ? '#bac3ce' : '#1b1d22']}
+        position={[0, -0.06, 0]}
       />
-      <pointLight position={ROUTER_POS} intensity={1.4} distance={9} color="#38bdf8" />
 
-      <gridHelper args={[34, 34, '#24272d', '#1b1d22']} position={[0, -0.06, 0]} />
-
-      {/* FLOORS (with wider entrance hallway x: 1.5..9.2, z: -2.6..-0.1) */}
+      {/* FLOORS */}
       <Floor x1={1.5} z1={-6.5} x2={6.0} z2={-2.6} roomName="R1" mat={mats.woodFloor} onFloorClick={onFloorClick} />
       <Floor x1={-3.0} z1={-7.5} x2={1.5} z2={-1.5} roomName="R2" mat={mats.woodFloor} onFloorClick={onFloorClick} />
       <Floor x1={-4.2} z1={-1.5} x2={-1.0} z2={2.5} mat={mats.bathFloor} onFloorClick={onFloorClick} />
@@ -383,34 +562,40 @@ export function DormScene({
       <Floor x1={1.5} z1={-2.6} x2={9.2} z2={-0.1} mat={mats.woodFloor} onFloorClick={onFloorClick} />
       <Floor x1={-4.2} z1={2.5} x2={1.5} z2={9.5} roomName="R3" mat={mats.woodFloor} onFloorClick={onFloorClick} />
 
+      {/* COZY ROOM RUGS */}
+      <mesh position={[3.8, 0.005, -4.4]} receiveShadow material={mats.rugNeutral}>
+        <boxGeometry args={[1.6, 0.01, 1.8]} />
+      </mesh>
+      <mesh position={[-0.7, 0.005, -4.4]} receiveShadow material={mats.rugNeutral}>
+        <boxGeometry args={[1.9, 0.01, 2.4]} />
+      </mesh>
+      <mesh position={[-0.5, 0.005, 6.2]} receiveShadow material={mats.rugNeutral}>
+        <boxGeometry args={[1.8, 0.01, 3.6]} />
+      </mesh>
+
       {/* WALLS & DOORS */}
-      {/* R1 */}
       <Wall x1={1.5} z1={-6.5} x2={6.0} z2={-6.5} mats={mats} />
       <Wall x1={6.0} z1={-6.5} x2={6.0} z2={-2.6} mats={mats} />
       <Wall x1={1.5} z1={-2.6} x2={3.2} z2={-2.6} mats={mats} />
       <Door x1={3.2} z1={-2.6} x2={4.3} z2={-2.6} mats={mats} />
       <Wall x1={4.3} z1={-2.6} x2={6.0} z2={-2.6} mats={mats} />
 
-      {/* R2 */}
       <Wall x1={-3.0} z1={-7.5} x2={1.5} z2={-7.5} mats={mats} />
       <Wall x1={-3.0} z1={-7.5} x2={-3.0} z2={-1.5} mats={mats} />
       <Wall x1={1.5} z1={-7.5} x2={1.5} z2={-2.6} mats={mats} />
       <Door x1={1.5} z1={-2.6} x2={1.5} z2={-1.5} mats={mats} />
       <Wall x1={-3.0} z1={-1.5} x2={1.5} z2={-1.5} mats={mats} />
 
-      {/* Bathroom + Hallway */}
       <Wall x1={-4.2} z1={-1.5} x2={-3.0} z2={-1.5} mats={mats} />
       <Wall x1={-4.2} z1={-1.5} x2={-4.2} z2={2.5} mats={mats} />
       <Wall x1={-1.0} z1={-1.5} x2={-1.0} z2={0.5} mats={mats} />
       <Door x1={-1.0} z1={0.5} x2={-1.0} z2={1.5} mats={mats} />
       <Wall x1={-1.0} z1={1.5} x2={-1.0} z2={2.5} mats={mats} />
 
-      {/* Wider Entrance Hallway */}
       <Wall x1={6.0} z1={-2.6} x2={9.2} z2={-2.6} mats={mats} />
       <Wall x1={1.5} z1={-0.1} x2={9.2} z2={-0.1} mats={mats} />
       <Wall x1={1.5} z1={-0.1} x2={1.5} z2={2.5} mats={mats} />
 
-      {/* R3 */}
       <Wall x1={-4.2} z1={2.5} x2={-0.1} z2={2.5} mats={mats} />
       <Door x1={-0.1} z1={2.5} x2={1.1} z2={2.5} mats={mats} />
       <Wall x1={1.1} z1={2.5} x2={1.5} z2={2.5} mats={mats} />
@@ -418,33 +603,38 @@ export function DormScene({
       <Wall x1={1.5} z1={2.5} x2={1.5} z2={9.5} mats={mats} />
       <Wall x1={-4.2} z1={9.5} x2={1.5} z2={9.5} mats={mats} />
 
+      {/* WINDOWS ON OUTER WALLS */}
+      <WindowUnit x={4.3} z={-6.5} w={1.5} mats={mats} windowMat={windowMat} />
+      <WindowUnit x={-0.75} z={-7.5} w={1.7} mats={mats} windowMat={windowMat} />
+      <WindowUnit x={-1.35} z={9.5} w={2.2} mats={mats} windowMat={windowMat} />
+
       {/* FURNITURE */}
-      {/* R1 */}
       <Wardrobe x={2.55} z={-6.12} w={1.45} d={0.58} mats={mats} />
-      <Desk x={1.95} z={-4.2} w={0.68} d={1.45} mats={mats} />
+      <Desk x={1.95} z={-4.2} w={0.68} d={1.45} mats={mats} hasLamp />
       <Bed x={5.38} z={-5.05} w={0.98} d={2.0} mats={mats} blanketMat={mats.blanketSlate} />
 
-      {/* R2 */}
       <Bed x={-2.32} z={-6.38} w={0.98} d={1.9} mats={mats} blanketMat={mats.blanketSage} />
       <Bed x={0.82} z={-6.38} w={0.98} d={1.9} mats={mats} blanketMat={mats.blanketSlate} />
-      <Desk x={-2.55} z={-4.25} w={0.68} d={1.45} mats={mats} />
+      <Desk x={-2.55} z={-4.25} w={0.68} d={1.45} mats={mats} hasLamp />
       <Wardrobe x={1.12} z={-4.0} w={0.58} d={1.6} mats={mats} />
       <Bed x={-2.32} z={-2.62} w={0.98} d={1.9} mats={mats} blanketMat={mats.blanketTerracotta} />
 
-      {/* Wider Entrance 6-Cell Wardrobe */}
       <SixCellWardrobe x={7.65} z={-2.22} mats={mats} />
 
-      {/* Bathroom Fixtures */}
+      {/* Bathroom + mirror */}
       <RoundedBox args={[0.88, 0.48, 1.75]} radius={0.06} smoothness={2} position={[-3.65, 0.24, -0.45]} castShadow material={mats.ceramic} />
       <mesh position={[-3.2, 0.9, -0.45]} material={mats.glass}>
         <boxGeometry args={[0.03, 1.4, 1.1]} />
       </mesh>
       <RoundedBox args={[0.56, 0.78, 0.85]} radius={0.02} smoothness={2} position={[-3.78, 0.39, 1.45]} castShadow material={mats.woodDark} />
       <RoundedBox args={[0.42, 0.08, 0.56]} radius={0.02} smoothness={2} position={[-3.78, 0.8, 1.45]} material={mats.ceramic} />
+      <mesh position={[-4.11, 1.42, 1.45]} material={mats.mirror}>
+        <boxGeometry args={[0.03, 0.75, 0.68]} />
+      </mesh>
 
       {/* R3 */}
       <Wardrobe x={-3.4} z={2.88} w={1.25} d={0.58} mats={mats} />
-      <Desk x={-1.8} z={2.88} w={1.35} d={0.64} mats={mats} />
+      <Desk x={-1.8} z={2.88} w={1.35} d={0.64} mats={mats} hasLamp />
       <Bed x={-2.9} z={4.1} w={1.9} d={0.92} mats={mats} blanketMat={mats.blanketSlate} />
       <Wardrobe x={-3.82} z={4.9} w={0.58} d={0.65} mats={mats} />
       <Bed x={-2.9} z={5.65} w={1.9} d={0.92} mats={mats} blanketMat={mats.blanketSage} />
@@ -468,14 +658,13 @@ export function DormScene({
         </mesh>
       </group>
 
-      {/* WI-FI WAVES & OPTIONAL HEATMAP */}
+      {/* WI-FI WAVES */}
       <WifiCoverage routerPos={ROUTER_POS} band={band} showHeatmap={showHeatmap} />
 
-      {/* SLEEK ARCHITECTURAL MEASUREMENT PINS (A, B, C) */}
+      {/* STATIC PRESET PINS A, B, C */}
       {Object.entries(POINTS_3D).map(([rName, pts]) =>
         Object.entries(pts).map(([pName, pos]) => {
-          const isActive = rName === room && pName === point;
-          const color = isActive ? '#38bdf8' : '#e5e7eb';
+          const isPresetSelected = !customSpot && rName === room && pName === point;
           return (
             <group
               key={`${rName}-${pName}`}
@@ -485,45 +674,45 @@ export function DormScene({
                 onSelectPoint3D(rName, pName);
               }}
             >
-              {/* Flat floor target ring */}
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]}>
-                <ringGeometry args={[0.18, 0.25, 28]} />
-                <meshBasicMaterial color={color} side={THREE.DoubleSide} transparent opacity={isActive ? 0.95 : 0.45} />
+                <ringGeometry args={[0.16, 0.22, 24]} />
+                <meshBasicMaterial color="#e5e7eb" side={THREE.DoubleSide} transparent opacity={isPresetSelected ? 0 : 0.45} />
               </mesh>
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
-                <circleGeometry args={[0.14, 24]} />
-                <meshBasicMaterial color={color} transparent opacity={isActive ? 0.35 : 0.15} />
-              </mesh>
-              {/* Thin vertical pin stem */}
-              <mesh position={[0, isActive ? 0.32 : 0.2, 0]}>
-                <cylinderGeometry args={[0.015, 0.015, isActive ? 0.64 : 0.4, 8]} />
-                <meshBasicMaterial color={color} transparent opacity={isActive ? 0.9 : 0.5} />
-              </mesh>
-              {/* Clean badge pill */}
-              <Html position={[0, isActive ? 0.72 : 0.46, 0]} center distanceFactor={13} style={{ pointerEvents: 'none' }}>
-                <div
-                  style={{
-                    background: isActive ? '#0284c7' : 'rgba(20, 22, 26, 0.85)',
-                    border: `1px solid ${isActive ? '#7dd3fc' : 'rgba(255,255,255,0.2)'}`,
-                    color: '#fff',
-                    width: '22px',
-                    height: '22px',
-                    borderRadius: '999px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    boxShadow: isActive ? '0 0 10px rgba(56,189,248,0.6)' : 'none',
-                  }}
-                >
-                  {pName}
-                </div>
-              </Html>
+              {!isPresetSelected && (
+                <Html position={[0, 0.22, 0]} center distanceFactor={14} style={{ pointerEvents: 'none' }}>
+                  <div
+                    style={{
+                      background: 'rgba(20, 22, 26, 0.8)',
+                      border: '1px solid rgba(255,255,255,0.2)',
+                      color: '#e5e7eb',
+                      width: '20px',
+                      height: '20px',
+                      borderRadius: '999px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '10.5px',
+                      fontWeight: 600,
+                    }}
+                  >
+                    {pName}
+                  </div>
+                </Html>
+              )}
             </group>
           );
         })
       )}
+
+      {/* ACTIVE MARKER + LIVE CALLOUT OVER WHATEVER POINT OR FLOOR SPOT WAS CLICKED */}
+      <ActiveLocationPin
+        position={activePinPos}
+        label={activePinLabel}
+        speed={prediction}
+        signal={signal}
+        band={band}
+        timeLabel={timeLabel}
+      />
 
       {/* ROOM LABELS */}
       <RoomLabel text="Комната 1 (R1)" position={[3.75, 2.5, -4.5]} />

@@ -16,7 +16,8 @@ export default function App() {
   const [point, setPoint] = useState('A');
   const [band, setBand] = useState('5 GHz');
   const [signal, setSignal] = useState(90);
-  const [dateTime, setDateTime] = useState('2026-12-24T21:00');
+  const [dateTime, setDateTime] = useState('2026-12-24T14:00');
+  const [customSpot, setCustomSpot] = useState(null);
   const [showHeatmap, setShowHeatmap] = useState(false);
   const [cameraPreset, setCameraPreset] = useState('overview');
   const [weights, setWeights] = useState(null);
@@ -30,10 +31,12 @@ export default function App() {
       .catch(() => {});
   }, []);
 
+  const parsedDt = useMemo(() => (dateTime ? new Date(dateTime) : new Date()), [dateTime]);
+  const hour = parsedDt.getHours();
+  const timeLabel = dateTime ? dateTime.slice(11, 16) : '14:00';
+
   const prediction = useMemo(() => {
-    const dt = dateTime ? new Date(dateTime) : new Date();
-    const hour = dt.getHours();
-    const dayOfWeek = (dt.getDay() + 6) % 7;
+    const dayOfWeek = (parsedDt.getDay() + 6) % 7;
     const f = {
       room_id: room,
       measurement_point: point,
@@ -45,15 +48,17 @@ export default function App() {
       is_weekend: dayOfWeek >= 5 ? 1 : 0,
     };
     return weights ? runDNN(weights, f) : fallbackPredict(f);
-  }, [room, point, band, signal, dateTime, weights]);
+  }, [room, point, band, signal, parsedDt, hour, weights]);
 
   const handleSelectRoom = (r) => {
+    setCustomSpot(null);
     setRoom(r);
     const pos = POINTS_3D[r][point];
     setSignal(estimateSignalAt(pos[0], pos[2], band));
   };
 
   const handleSelectPoint = (pt) => {
+    setCustomSpot(null);
     setPoint(pt);
     const pos = POINTS_3D[room][pt];
     setSignal(estimateSignalAt(pos[0], pos[2], band));
@@ -61,11 +66,12 @@ export default function App() {
 
   const handleSelectBand = (b) => {
     setBand(b);
-    const pos = POINTS_3D[room][point];
+    const pos = customSpot ? [customSpot.x, 0, customSpot.z] : POINTS_3D[room][point];
     setSignal(estimateSignalAt(pos[0], pos[2], b));
   };
 
   const handleSelectPoint3D = (r, pt) => {
+    setCustomSpot(null);
     setRoom(r);
     setPoint(pt);
     const pos = POINTS_3D[r][pt];
@@ -74,7 +80,13 @@ export default function App() {
 
   const handleFloorClick = (r, wx, wz) => {
     setRoom(r);
+    setCustomSpot({ room: r, x: wx, z: wz });
     setSignal(estimateSignalAt(wx, wz, band));
+  };
+
+  const handleSelectTimePreset = (hm) => {
+    const datePart = dateTime ? dateTime.slice(0, 10) : '2026-12-24';
+    setDateTime(`${datePart}T${hm}`);
   };
 
   return (
@@ -89,6 +101,11 @@ export default function App() {
           room={room}
           point={point}
           band={band}
+          signal={signal}
+          hour={hour}
+          timeLabel={timeLabel}
+          prediction={prediction}
+          customSpot={customSpot}
           showHeatmap={showHeatmap}
           cameraPreset={cameraPreset}
           onClearPreset={() => setCameraPreset(null)}
@@ -103,6 +120,8 @@ export default function App() {
         band={band}
         signal={signal}
         dateTime={dateTime}
+        hour={hour}
+        customSpot={customSpot}
         prediction={prediction}
         weights={weights}
         showHeatmap={showHeatmap}
@@ -112,6 +131,7 @@ export default function App() {
         onSelectBand={handleSelectBand}
         onChangeSignal={setSignal}
         onChangeDateTime={setDateTime}
+        onSelectTimePreset={handleSelectTimePreset}
         onToggleHeatmap={() => setShowHeatmap((v) => !v)}
         onSelectCamera={setCameraPreset}
       />

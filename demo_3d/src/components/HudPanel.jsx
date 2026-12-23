@@ -1,11 +1,26 @@
 import React from 'react';
 
+const TIME_PRESETS = [
+  ['09:00', 'Утро'],
+  ['14:00', 'День'],
+  ['20:00', 'Вечер'],
+  ['01:00', 'Ночь'],
+];
+
+function getPeriodName(hour) {
+  if (hour >= 7 && hour < 17) return 'День · светло';
+  if ((hour >= 17 && hour < 20) || (hour >= 5 && hour < 7)) return 'Вечер · закат';
+  return 'Ночь · лампы';
+}
+
 export function HudPanel({
   room,
   point,
   band,
   signal,
   dateTime,
+  hour,
+  customSpot,
   prediction,
   weights,
   showHeatmap,
@@ -15,9 +30,12 @@ export function HudPanel({
   onSelectBand,
   onChangeSignal,
   onChangeDateTime,
+  onSelectTimePreset,
   onToggleHeatmap,
   onSelectCamera,
 }) {
+  const currentTimeHM = dateTime ? dateTime.slice(11, 16) : '21:00';
+
   return (
     <>
       <div className="top-bar">
@@ -26,7 +44,7 @@ export function HudPanel({
           <div className="top-bar-title">Модель покрытия Wi-Fi · Общежитие (блок R1–R3)</div>
           <div className="top-bar-sub">
             {weights
-              ? `Нейросеть ${weights.model_name} · Test MAE ${weights.metrics.test_mae} Мбит/с`
+              ? `Нейросеть ${weights.model_name} · Test MAE ${weights.metrics.test_mae} Мбит/с · ${getPeriodName(hour)}`
               : 'Загрузка весов нейросети...'}
           </div>
         </div>
@@ -61,7 +79,7 @@ export function HudPanel({
           </div>
           <div className="metric-meta">
             <div>
-              Точка <b>{room}-{point}</b>
+              Точка <b>{customSpot ? `${customSpot.room} (пол)` : `${room}-${point}`}</b>
             </div>
             <div>
               Сигнал <b>{signal}%</b>
@@ -98,7 +116,7 @@ export function HudPanel({
             {['A', 'B', 'C'].map((pt) => (
               <button
                 key={pt}
-                className={`seg-btn ${point === pt ? 'active' : ''}`}
+                className={`seg-btn ${!customSpot && point === pt ? 'active' : ''}`}
                 onClick={() => onSelectPoint(pt)}
               >
                 {pt}
@@ -126,7 +144,19 @@ export function HudPanel({
 
         <div className="field">
           <div className="field-head">
-            <span>Дата и время</span>
+            <span>Время суток и дата</span>
+            <b>{getPeriodName(hour)}</b>
+          </div>
+          <div className="seg cols-4">
+            {TIME_PRESETS.map(([hm, label]) => (
+              <button
+                key={hm}
+                className={`seg-btn ${currentTimeHM === hm ? 'active' : ''}`}
+                onClick={() => onSelectTimePreset(hm)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
           <input
             className="dt-input"
