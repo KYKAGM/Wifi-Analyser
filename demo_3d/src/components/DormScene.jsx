@@ -276,11 +276,11 @@ function SixCellWardrobe({ x, z, mats }) {
   );
 }
 
-function Desk({ x, z, w, d, mats, h = 0.75, hasLamp = false }) {
+function Desk({ x, z, w, d, mats, h = 0.75, hasLamp = false, flip = false }) {
   const horizontal = w >= d;
   const deskW = horizontal ? w : d;
   const deskD = horizontal ? d : w;
-  const rotY = horizontal ? 0 : Math.PI / 2;
+  const rotY = (horizontal ? 0 : Math.PI / 2) + (flip ? Math.PI : 0);
 
   return (
     <group position={[x, 0, z]} rotation={[0, rotY, 0]}>
@@ -350,7 +350,7 @@ function Bed({ x, z, w, d, mats, blanketMat }) {
 
 function RoomLabel({ text, position }) {
   return (
-    <Html position={position} center distanceFactor={15} style={{ pointerEvents: 'none' }}>
+    <Html position={position} center distanceFactor={15} zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
       <div
         style={{
           background: 'rgba(18, 20, 24, 0.82)',
@@ -373,7 +373,7 @@ function RoomLabel({ text, position }) {
 function SpeedCallout({ label, speed, signal, band, timeLabel }) {
   const quality = speed >= 50 ? ['Отличный', '#34d399'] : speed >= 25 ? ['Средний', '#fbbf24'] : ['Слабый', '#f87171'];
   return (
-    <Html position={[0, 0.92, 0]} center distanceFactor={12} style={{ pointerEvents: 'none' }}>
+    <Html position={[0, 0.92, 0]} center distanceFactor={12} zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
       <div className="marker-callout">
         <div className="marker-callout-top">
           <span>{label}</span>
@@ -642,7 +642,7 @@ export function DormScene({
       <Bed x={-2.9} z={7.2} w={1.9} d={0.92} mats={mats} blanketMat={mats.blanketTerracotta} />
       <Wardrobe x={-3.82} z={8.0} w={0.58} d={0.65} mats={mats} />
       <Bed x={-2.9} z={8.75} w={1.9} d={0.92} mats={mats} blanketMat={mats.blanketSlate} />
-      <Desk x={1.06} z={7.55} w={0.68} d={1.8} mats={mats} />
+      <Desk x={1.06} z={7.55} w={0.68} d={1.8} mats={mats} flip />
 
       {/* ROUTER */}
       <group position={ROUTER_POS}>
@@ -679,7 +679,7 @@ export function DormScene({
                 <meshBasicMaterial color="#e5e7eb" side={THREE.DoubleSide} transparent opacity={isPresetSelected ? 0 : 0.45} />
               </mesh>
               {!isPresetSelected && (
-                <Html position={[0, 0.22, 0]} center distanceFactor={14} style={{ pointerEvents: 'none' }}>
+                <Html position={[0, 0.22, 0]} center distanceFactor={14} zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
                   <div
                     style={{
                       background: 'rgba(20, 22, 26, 0.8)',

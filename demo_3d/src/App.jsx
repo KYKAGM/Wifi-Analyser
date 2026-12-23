@@ -12,14 +12,25 @@ function estimateSignalAt(wx, wz, band) {
 }
 
 export default function App() {
-  const [room, setRoom] = useState('R1');
-  const [point, setPoint] = useState('A');
-  const [band, setBand] = useState('5 GHz');
-  const [signal, setSignal] = useState(90);
-  const [dateTime, setDateTime] = useState('2026-12-24T14:00');
+  const params = useMemo(() => new URLSearchParams(window.location.search), []);
+  const initRoom = params.get('room') || 'R1';
+  const initPt = params.get('pt') || 'A';
+  const initBand = params.get('band') === '2.4' ? '2.4 GHz' : '5 GHz';
+  const initTime = params.get('time') || '14:00';
+  const initCam = params.get('cam') || 'overview';
+  const initHeat = params.get('heat') === '1';
+
+  const [room, setRoom] = useState(initRoom);
+  const [point, setPoint] = useState(initPt);
+  const [band, setBand] = useState(initBand);
+  const [signal, setSignal] = useState(() => {
+    const pos = POINTS_3D[initRoom]?.[initPt] || POINTS_3D.R1.A;
+    return estimateSignalAt(pos[0], pos[2], initBand);
+  });
+  const [dateTime, setDateTime] = useState(`2026-12-24T${initTime}`);
   const [customSpot, setCustomSpot] = useState(null);
-  const [showHeatmap, setShowHeatmap] = useState(false);
-  const [cameraPreset, setCameraPreset] = useState('overview');
+  const [showHeatmap, setShowHeatmap] = useState(initHeat);
+  const [cameraPreset, setCameraPreset] = useState(initCam);
   const [weights, setWeights] = useState(null);
 
   useEffect(() => {
