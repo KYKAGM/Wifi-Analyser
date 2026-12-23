@@ -4,11 +4,47 @@ import { DormScene, ROUTER_POS, POINTS_3D, CAMERA_PRESETS } from './components/D
 import { HudPanel } from './components/HudPanel.jsx';
 import { runDNN, fallbackPredict } from './ml/predictor.js';
 
+const INTERIOR_WALLS = [
+  [[1.5, -2.6], [3.2, -2.6]],
+  [[4.3, -2.6], [6.0, -2.6]],
+  [[1.5, -7.5], [1.5, -2.6]],
+  [[-3.0, -1.5], [1.5, -1.5]],
+  [[-1.0, -1.5], [-1.0, 0.5]],
+  [[-1.0, 1.5], [-1.0, 2.5]],
+  [[-4.2, 2.5], [-0.1, 2.5]],
+  [[1.1, 2.5], [1.5, 2.5]],
+];
+
+function cross2(ax, ay, bx, by) {
+  return ax * by - ay * bx;
+}
+
+function segIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
+  const rx = bx - ax;
+  const ry = by - ay;
+  const sx = dx - cx;
+  const sy = dy - cy;
+  const denom = cross2(rx, ry, sx, sy);
+  if (Math.abs(denom) < 1e-5) return 0;
+  const cax = cx - ax;
+  const cay = cy - ay;
+  const t = cross2(cax, cay, sx, sy) / denom;
+  const u = cross2(cax, cay, rx, ry) / denom;
+  return t > 0.01 && t < 0.99 && u >= 0 && u <= 1 ? 1 : 0;
+}
+
+// Wall-crossing attenuation synced 1:1 with WifiCoverage.jsx GLSL shader
 function estimateSignalAt(wx, wz, band) {
-  const dist = Math.hypot(wx - ROUTER_POS[0], wz - ROUTER_POS[2]);
-  const wallPenalty = wz > 2.2 ? 14 : wx < 1.5 ? 6 : 2;
-  const atten = band === '5 GHz' ? 5.6 : 3.9;
-  return Math.max(22, Math.min(98, Math.round(98 - dist * atten - wallPenalty)));
+  const rx = ROUTER_POS[0];
+  const rz = ROUTER_POS[2];
+  const dist = Math.hypot(wx - rx, wz - rz);
+  let walls = 0;
+  for (const [[cx, cy], [dx, dy]] of INTERIOR_WALLS) {
+    walls += segIntersect(rx, rz, wx, wz, cx, cy, dx, dy);
+  }
+  const atten = band === '5 GHz' ? 5.4 : 3.6;
+  const wallLoss = band === '5 GHz' ? 11.0 : 7.5;
+  return Math.max(20, Math.min(98, Math.round(98 - dist * atten - walls * wallLoss)));
 }
 
 export default function App() {

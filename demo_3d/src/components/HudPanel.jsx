@@ -35,6 +35,7 @@ export function HudPanel({
   onSelectCamera,
 }) {
   const currentTimeHM = dateTime ? dateTime.slice(11, 16) : '21:00';
+  const bandIs5 = band === '5 GHz';
 
   return (
     <>
@@ -128,6 +129,13 @@ export function HudPanel({
         <div className="field">
           <div className="field-head">
             <span>Диапазон</span>
+            <span className="band-indicator">
+              <span
+                className="band-dot"
+                style={{ background: bandIs5 ? '#38bdf8' : '#f59e0b' }}
+              />
+              {bandIs5 ? 'голубые волны' : 'янтарные волны'}
+            </span>
           </div>
           <div className="seg cols-2">
             {['5 GHz', '2.4 GHz'].map((b) => (
@@ -190,6 +198,17 @@ export function HudPanel({
             aria-label="Переключить тепловую карту"
           />
         </div>
+
+        {showHeatmap && (
+          <div className="rf-legend">
+            <div className="rf-bar" />
+            <div className="rf-labels">
+              <span>-85 dBm<br />Слабый</span>
+              <span>-60 dBm<br />Средний</span>
+              <span>-35 dBm<br />Отличный</span>
+            </div>
+          </div>
+        )}
 
         {weights && (
           <div className="model-foot">

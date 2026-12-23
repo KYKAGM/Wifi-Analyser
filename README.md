@@ -259,6 +259,7 @@ With 190 training samples, download speed scales strongly and monotonically with
 
 <div align="center">
 
-**Built for SFT6546 — Fundamentals of Neural Networks & Machine Learning (Almaty)**
+**Built for exam of Fundamentals of Neural Networks & Machine Learning**
+**By Sansyzbay Kuandyk IT3-2501 AI (IITU student!)**
 
 </div>
