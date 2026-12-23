@@ -15,8 +15,9 @@ export default function App() {
   const [room, setRoom] = useState('R1');
   const [point, setPoint] = useState('A');
   const [band, setBand] = useState('5 GHz');
-  const [signal, setSignal] = useState(94);
+  const [signal, setSignal] = useState(90);
   const [dateTime, setDateTime] = useState('2026-12-24T21:00');
+  const [showHeatmap, setShowHeatmap] = useState(false);
   const [cameraPreset, setCameraPreset] = useState('overview');
   const [weights, setWeights] = useState(null);
 
@@ -77,17 +78,18 @@ export default function App() {
   };
 
   return (
-    <div style={{ width: '100vw', height: '100vh', position: 'relative' }}>
+    <>
       <Canvas
         shadows
-        dpr={[1, 2]}
-        camera={{ position: CAMERA_PRESETS.overview.pos, fov: 44, near: 0.1, far: 100 }}
+        dpr={[1, 1.5]}
+        camera={{ position: CAMERA_PRESETS.overview.pos, fov: 42, near: 0.1, far: 90 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
       >
         <DormScene
           room={room}
           point={point}
           band={band}
+          showHeatmap={showHeatmap}
           cameraPreset={cameraPreset}
           onClearPreset={() => setCameraPreset(null)}
           onSelectPoint3D={handleSelectPoint3D}
@@ -103,14 +105,16 @@ export default function App() {
         dateTime={dateTime}
         prediction={prediction}
         weights={weights}
+        showHeatmap={showHeatmap}
         cameraPreset={cameraPreset}
         onSelectRoom={handleSelectRoom}
         onSelectPoint={handleSelectPoint}
         onSelectBand={handleSelectBand}
         onChangeSignal={setSignal}
         onChangeDateTime={setDateTime}
+        onToggleHeatmap={() => setShowHeatmap((v) => !v)}
         onSelectCamera={setCameraPreset}
       />
-    </div>
+    </>
   );
 }
