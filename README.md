@@ -203,7 +203,7 @@ Wifi-Analyser/
 ### 1. Train Models & Export Weights
 
 ```bash
-git clone https://github.com/<your-username>/Wifi-Analyser.git
+git clone https://github.com/KYKAGM/Wifi-Analyser.git
 cd Wifi-Analyser
 
 pip install pandas numpy scikit-learn torch matplotlib seaborn
